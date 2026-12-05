@@ -112,7 +112,7 @@ the encoded object). Gaps are to the nearest CONTEXT observation (visible to the
 * `calibrated_variance(raw_var, band, gap_feature, calibrator=None)`: vectorised
   `sigma_cal^2 = (s_b * max(sqrt(raw_var), 1e-6))^2 + f_b^2 + gamma_b * max(g, 0)`, non-finite g -> 0, unknown
   band -> `__global__` row -> identity. calibrator None -> current; no calibrator -> raw_var returned.
-  Verified in the smoke test to equal `apply_imputation_uncertainty_calibration` to 1e-6 relative.
+  Gives the same values as `apply_imputation_uncertainty_calibration` (to 1e-6 relative).
 
 ### Gap feature derivation
 The calibrator's gap feature is `same_band_gap_total_norm` (both `_calibration_objective` and
