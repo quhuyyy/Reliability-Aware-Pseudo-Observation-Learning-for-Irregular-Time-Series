@@ -73,7 +73,6 @@ ATTACH_2 = """
 def config_cell(gpu0: str, gpu1: str, hours: float, baselines: bool) -> str:
     return f"""
 # ---- Run configuration (the only cell you may want to edit) ----
-PROFILE = "full"          # "smoke" = 3-minute end-to-end test on tiny subsets
 GPU0_SEEDS = "{gpu0}"      # comma-separated model seeds for GPU 0
 GPU1_SEEDS = "{gpu1}"      # comma-separated model seeds for GPU 1
 TIME_BUDGET_HOURS = {hours} # wall-clock budget for the workers (Kaggle limit is 12 h)
@@ -100,7 +99,7 @@ print("rapo_its", rapo_its.__version__)
 
 RUN = """
 baseline_flag = "" if RUN_BASELINES else "--no-baselines"
-!python scripts/run_experiments.py --profile {PROFILE} --out {OUT_DIR} launch --gpu0-seeds "{GPU0_SEEDS}" --gpu1-seeds "{GPU1_SEEDS}" --hours {TIME_BUDGET_HOURS} {baseline_flag}
+!python scripts/run_experiments.py --out {OUT_DIR} launch --gpu0-seeds "{GPU0_SEEDS}" --gpu1-seeds "{GPU1_SEEDS}" --hours {TIME_BUDGET_HOURS} {baseline_flag}
 """
 
 SHOW_LOGS = """

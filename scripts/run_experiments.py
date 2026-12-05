@@ -9,7 +9,6 @@ CLI
   python scripts/run_experiments.py --out OUT [--deadline-epoch T] worker --seeds 0,2
   python scripts/run_experiments.py --out OUT [--deadline-epoch T] baselines
   python scripts/run_experiments.py --out OUT export --seed 0            (E4 only)
-  add ``--profile smoke`` (before the sub-command) for a tiny end-to-end CPU test.
 
 Every stage writes a marker ``_done_<stage>.json`` into the seed folder and is
 skipped when the marker exists, so a run can be resumed (S13).
@@ -45,7 +44,7 @@ cfg = rc.cfg
 DRIVER_VERSION = "2026-11-27-rapo-its-v8-driver"
 
 # ----------------------------------------------------------------------------
-# Profiles
+# Configuration
 # ----------------------------------------------------------------------------
 FULL_OVERRIDES = {
     # S10 pretraining budget
@@ -74,50 +73,13 @@ DRIVER_DEFAULTS = {
     "split_seed": 0,
 }
 
-SMOKE_OVERRIDES = {
-    "niters": 3,
-    "patience": 3,
-    "pretrain_snapshot_iter": 2,
-    "classifier_epochs": 2,
-    "classifier_patience": 2,
-    "em_classifier_epochs_first": 1,
-    "em_classifier_epochs_next": 1,
-    "block7_inner_max_iters": 1,
-    "block7_inner_epochs_first": 1,
-    "block7_inner_epochs_next": 1,
-    "em_safety_max_rounds": 2,
-    "em_min_rounds_before_stop": 1,
-    "em_joint_patience": 1,
-    "imputation_eval_samples": 2,
-    "pseudo_mc_samples": 2,
-    "mc_dropout_runs": 2,
-    "fake_usefulness_mc_runs": 1,
-    "block8_fix9_candidate_iters": 1,
-}
-SMOKE_DRIVER = {
-    "c1_only_max_rounds": 2,
-    "c1_only_patience": 1,
-    "e3_epochs": 2,
-    "e3_patience": 2,
-    "e3_classifier_seeds": (0,),
-    "smoke_n_train": 40,
-    "smoke_n_val": 20,
-    "smoke_n_internal": 20,
-    "smoke_n_test": 15,
-}
-
 DRV: dict = {}
 
 
-def setup_profile(profile: str) -> None:
+def setup_config() -> None:
     DRV.clear()
     DRV.update(DRIVER_DEFAULTS)
-    overrides = dict(FULL_OVERRIDES)
-    if profile == "smoke":
-        overrides.update(SMOKE_OVERRIDES)
-        DRV.update(SMOKE_DRIVER)
-    DRV["profile"] = profile
-    rc.apply_overrides(cfg, overrides)
+    rc.apply_overrides(cfg, dict(FULL_OVERRIDES))
 
 
 # ----------------------------------------------------------------------------
@@ -263,8 +225,6 @@ class Data:
         label_map = train_log.set_index("object_id")["target"].to_dict()
         self.label_map = label_map
         split_map = make_fixed_split(train_raw, label_map)
-        if DRV.get("profile") == "smoke":
-            split_map = smoke_subset(split_map, label_map)
         self.split_map = split_map
         keep = set().union(*[set(v) for v in split_map.values()])
         train_raw = train_raw[train_raw["object_id"].isin(keep)].reset_index(drop=True)
@@ -296,9 +256,6 @@ class Data:
             test_raw = rc.load_all_splits(self.root, cfg.test_file)
             test_raw["object_id"] = test_raw["object_id"].astype(str)
             test_objects = test_log["object_id"].to_numpy()
-            if DRV.get("profile") == "smoke":
-                test_objects = test_objects[: int(DRV["smoke_n_test"])]
-                test_raw = test_raw[test_raw["object_id"].isin(set(test_objects))]
             self.test_frame = rc.apply_band_scaler(test_raw.reset_index(drop=True), self.band_scaler)
             self.test_objects = test_objects
 
@@ -337,24 +294,6 @@ def check_split_against_fix9(split_map):
             return True
     log("WARNING: fix9 split file not found; split recomputed deterministically (seed 0)")
     return False
-
-
-def smoke_subset(split_map, label_map):
-    rng = np.random.default_rng(0)
-    sizes = {"train": DRV["smoke_n_train"], "validation": DRV["smoke_n_val"],
-             "internal_test": DRV["smoke_n_internal"]}
-    out = {}
-    for name, ids in split_map.items():
-        ids = np.asarray(ids)
-        labels = np.array([int(label_map[o]) for o in ids])
-        pos, neg = ids[labels == 1], ids[labels == 0]
-        n_pos = min(len(pos), max(3, sizes[name] // 5))
-        chosen = np.concatenate([
-            rng.choice(pos, n_pos, replace=False),
-            rng.choice(neg, sizes[name] - n_pos, replace=False),
-        ])
-        out[name] = chosen
-    return out
 
 
 # ----------------------------------------------------------------------------
@@ -1012,7 +951,7 @@ def launch(args):
         else:
             plans.append(("0", args.gpu1_seeds))
     procs = []
-    base = [sys.executable, str(Path(__file__).resolve()), "--profile", args.profile, "--out", str(out_root),
+    base = [sys.executable, str(Path(__file__).resolve()), "--out", str(out_root),
             "--deadline-epoch", str(deadline_epoch)]
     for gpu, seeds in plans:
         env = dict(os.environ)
@@ -1041,7 +980,6 @@ def launch(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument("--profile", default="full", choices=["full", "smoke"])
     parser.add_argument("--out", default="/kaggle/working/rapo_v8_outputs")
     parser.add_argument("--deadline-epoch", type=float, default=None)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -1056,7 +994,7 @@ def main(argv=None):
     p = sub.add_parser("export")
     p.add_argument("--seed", type=int, default=0)
     args = parser.parse_args(argv)
-    setup_profile(args.profile)
+    setup_config()
     out_root = Path(args.out)
     out_root.mkdir(parents=True, exist_ok=True)
     if args.cmd == "launch":

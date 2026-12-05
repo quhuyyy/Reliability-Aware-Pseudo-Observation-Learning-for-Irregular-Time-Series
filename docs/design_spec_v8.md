@@ -249,14 +249,7 @@ not fit. A second session can be started with the first session's output attache
 completed stages are skipped (S13). The final cell runs E4 (if possible) and E5 on all runs
 found and zips `aggregate/` + small CSVs into `rapo_v8_results_small.zip`.
 
-## 5. Smoke profile
-
-`--profile smoke`: 40 train / 20 val / 20 internal objects (stratified, keep ≥3 positives
-per split), `niters=3`, `pretrain_snapshot_iter=2`, classifier epochs 2, EM cap 2 rounds,
-Block 7 inner 1, MC samples 2, E3 one seed, baselines on 10 objects. Must finish on a laptop
-CPU in < 15 min and exercise every code path (incl. E4, E5).
-
-## 6. Amendments (log)
+## 5. Amendments (log)
 
 - **S3b (2026-11-27)** — calibration scale grid extended below 1
   (0.5 … 0.9). Fix9's grid starts at 1.0, so the calibrator could only widen σ. That made
