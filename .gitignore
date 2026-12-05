@@ -1,0 +1,30 @@
+# Whitelist: only the main code goes into the repository.
+/*
+!/.gitignore
+!/README.md
+!/Architecture.png
+
+# v8 code, tests and design docs
+!/new/
+/new/*
+!/new/src/
+!/new/tests/
+!/new/docs/
+
+# fix9 notebook (the base that v8 is built on)
+!/main/
+/main/*
+!/main/code/
+/main/code/*
+!/main/code/ver7_fix9.ipynb
+
+# Never commit inside the whitelisted folders
+__pycache__/
+*.pyc
+.DS_Store
+.omc/
+.ipynb_checkpoints/
+new/tests/_smoke_out/
+new/tests/*_log.txt
+*.pt
+*.zip
