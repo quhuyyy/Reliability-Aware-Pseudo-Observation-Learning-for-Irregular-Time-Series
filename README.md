@@ -140,14 +140,3 @@ runs/v8/
     ├── figures/*.pdf, *.png
     └── results_macros.tex    # LaTeX macros with every reported number
 ```
-
-## 3. Quick checks (a few minutes, CPU)
-
-These checks only make sure the code runs; they use tiny subsets and their numbers are not results.
-
-```bash
-python3 -c "import rapo_its"                                                     # import check
-python3 tests/test_core_smoke.py                                                 # 82 unit checks of the core
-python3 tests/test_baselines.py                                                  # baseline tests
-python3 scripts/run_experiments.py --profile smoke --out /tmp/rapo_smoke launch  # whole pipeline on ~80 objects
-```
