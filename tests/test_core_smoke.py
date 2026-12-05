@@ -1,8 +1,8 @@
-"""CPU smoke test for new/src/rapo_core.py (RAPO-ITS v8 core).
+"""CPU smoke test for the rapo_its package (RAPO-ITS v8 core).
 
-Plain python script (no pytest):  cd new/tests && python3 test_core_smoke.py
+Plain python script (no pytest):  python3 tests/test_core_smoke.py
 Uses ~40 train / 20 val / 20 internal objects drawn (stratified) from the fix9
-split. Outputs (only small CSVs) go to new/tests/_smoke_out/.
+split (configs/fix9_object_split.csv). Outputs (only small CSVs) go to tests/_smoke_out/.
 """
 import os
 import sys
@@ -12,7 +12,7 @@ from pathlib import Path
 
 os.environ.setdefault("TQDM_DISABLE", "1")
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "src"))
+sys.path.insert(0, str(HERE.parent))
 
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
@@ -20,7 +20,7 @@ import torch  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
 import dataclasses  # noqa: E402
 
-import rapo_core as rc  # noqa: E402
+import rapo_its as rc  # noqa: E402
 
 T_START = time.time()
 cfg = rc.cfg
@@ -72,7 +72,7 @@ root = rc.resolve_root()
 check("resolve_root finds local data", (root / "train_log.csv").is_file(), str(root))
 train_log = pd.read_csv(root / "train_log.csv")
 train_log["object_id"] = train_log["object_id"].astype(str)
-split_csv = HERE.parents[1] / "main" / "code" / "output_ver7_fix9" / "ver7_fix9_official_train_object_split.csv"
+split_csv = HERE.parent / "configs" / "fix9_object_split.csv"
 split_df = pd.read_csv(split_csv)
 split_df["object_id"] = split_df["object_id"].astype(str)
 label_map = train_log.set_index("object_id")["target"].to_dict()

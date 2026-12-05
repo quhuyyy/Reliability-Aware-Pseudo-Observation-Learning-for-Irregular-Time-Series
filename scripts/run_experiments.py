@@ -1,15 +1,15 @@
 """RAPO-ITS v8 experiment driver.
 
-Implements the experiments of docs/00_DESIGN_SPEC_v8.md (E1-E4) on top of
-rapo_core (fix9 definitions + v8 patches) and rapo_baselines.
+Implements the experiments of docs/design_spec_v8.md (E1-E4) on top of
+the rapo_its package (fix9 definitions + v8 patches) and rapo_its.baselines.
 
 CLI
 ---
-  python rapo_run.py launch   --out OUT --gpu0-seeds 0 --gpu1-seeds 1 --hours 11
-  python rapo_run.py worker   --out OUT --seeds 0,2 [--deadline-epoch T]
-  python rapo_run.py baselines --out OUT [--deadline-epoch T]
-  python rapo_run.py export   --out OUT --seed 0            (E4 only)
-  add --profile smoke for a tiny end-to-end CPU test.
+  python scripts/run_experiments.py --out OUT launch --gpu0-seeds 0 --gpu1-seeds 1 --hours 11
+  python scripts/run_experiments.py --out OUT [--deadline-epoch T] worker --seeds 0,2
+  python scripts/run_experiments.py --out OUT [--deadline-epoch T] baselines
+  python scripts/run_experiments.py --out OUT export --seed 0            (E4 only)
+  add ``--profile smoke`` (before the sub-command) for a tiny end-to-end CPU test.
 
 Every stage writes a marker ``_done_<stage>.json`` into the seed folder and is
 skipped when the marker exists, so a run can be resumed (S13).
@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import argparse
 import glob
-import hashlib
 import json
 import math
 import os
@@ -35,11 +34,11 @@ import numpy as np
 import pandas as pd
 import torch
 
-HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))
+REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
 
-import rapo_core as rc  # noqa: E402
+import rapo_its as rc  # noqa: E402
 
 cfg = rc.cfg
 
@@ -155,12 +154,8 @@ def write_json(path: Path, payload) -> None:
 
 
 def code_hash() -> str:
-    h = hashlib.sha1()
-    for name in ("rapo_core.py", "rapo_run.py", "rapo_baselines.py"):
-        p = HERE / name
-        if p.exists():
-            h.update(p.read_bytes())
-    return h.hexdigest()[:12]
+    """sha1 (12 chars) over the rapo_its package and this driver."""
+    return rc.code_hash()[:12]
 
 
 def cfg_dict() -> dict:
@@ -328,8 +323,7 @@ def make_fixed_split(train_raw, label_map):
 
 def check_split_against_fix9(split_map):
     candidates = [
-        HERE / "fix9_official_train_object_split.csv",
-        HERE.parent.parent / "main/code/output_ver7_fix9/ver7_fix9_official_train_object_split.csv",
+        REPO / "configs" / "fix9_object_split.csv",
     ]
     for path in candidates:
         if path.exists():
@@ -878,7 +872,7 @@ def stage_e4_export(run: SeedRun, data: Data):
 # Baselines (CPU)
 # ----------------------------------------------------------------------------
 def stage_baselines(out_root: Path, deadline_epoch):
-    import rapo_baselines as rb
+    from rapo_its import baselines as rb
 
     bdir = Path(out_root) / "baselines"
     bdir.mkdir(parents=True, exist_ok=True)

@@ -9,12 +9,10 @@ the per-point DataFrame reproduces the raw schema of
 calibrator work unchanged on baseline predictions.
 
 All public functions are pure (no module state is mutated, nothing is written unless an
-``out_dir`` is passed). The core is ``import rapo_core`` when it imports; otherwise lines
-1-4544 of ``new/reference/ver7_fix9_extracted.py`` (fix9 definitions) are exec'd into a
-private module (``strategy`` other than gap_stratified/random is then unavailable).
+``out_dir`` is passed). The "core" passed around is the ``rapo_its`` package itself.
 
-CLI (full fix9-mask run, item 3 of the baseline task):
-    python3 new/src/rapo_baselines.py fix9mask --out new/results/baselines_fix9mask
+CLI (full run on the fix9 reporting mask, compared with the stored fix9 holdout files):
+    python3 scripts/run_baselines.py fix9mask --out results/baselines_fix9mask
 """
 from __future__ import annotations
 
@@ -23,9 +21,7 @@ import inspect
 import json
 import math
 import os
-import sys
 import time
-import types
 import warnings
 from contextlib import contextmanager
 from functools import lru_cache
@@ -34,14 +30,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-HERE = Path(__file__).resolve().parent
-NEW_DIR = HERE.parent
-TIME3_DIR = NEW_DIR.parent
-REFERENCE_PATH = NEW_DIR / "reference" / "ver7_fix9_extracted.py"
-REFERENCE_DEF_LINES = 4544
-DEFAULT_DATA_ROOT = TIME3_DIR / "data" / "mallorn-astronomical-classification-challenge"
-DEFAULT_SPLIT_CSV = TIME3_DIR / "main" / "code" / "output_ver7_fix9" / "ver7_fix9_official_train_object_split.csv"
-FIX9_OUT_DIR = TIME3_DIR / "main" / "code" / "output_ver7_fix9"
+PACKAGE_DIR = Path(__file__).resolve().parent
+REPO_DIR = PACKAGE_DIR.parent
+DEFAULT_DATA_ROOT = REPO_DIR / "data" / "mallorn-astronomical-classification-challenge"
+DEFAULT_SPLIT_CSV = REPO_DIR / "configs" / "fix9_object_split.csv"
+# Outputs of the original fix9 notebook run (only needed by the ``fix9mask`` comparison).
+FIX9_OUT_DIR = REPO_DIR / "main" / "code" / "output_ver7_fix9"
 
 # Raw per-point schema of fix9 evaluate_imputation_holdout_detailed (+ v8 holdout_strategy).
 FIX9_RAW_COLUMNS = [
@@ -65,45 +59,13 @@ GP_NOISE_LOWER = 1e-2
 # ----------------------------------------------------------------------------------------
 # Core access
 # ----------------------------------------------------------------------------------------
-def load_reference_core(path=REFERENCE_PATH, n_lines=REFERENCE_DEF_LINES):
-    """Exec the fix9 definitions (lines 1..n_lines) into a fresh private module."""
-    path = Path(path)
-    with open(path, "r", encoding="utf-8") as handle:
-        source = "".join(handle.readlines()[:n_lines])
-    name = "rapo_fix9_reference_core"
-    module = types.ModuleType(name)
-    module.__file__ = str(path)
-    previous = sys.modules.get(name)
-    sys.modules[name] = module  # dataclass machinery looks the module up by name
-    try:
-        exec(compile(source, str(path), "exec"), module.__dict__)
-    except Exception:
-        if previous is None:
-            sys.modules.pop(name, None)
-        raise
-    module.IS_FIX9_REFERENCE = True
-    return module
-
-
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=1)
 def get_core(prefer="auto"):
-    """Return ``rapo_core`` (prefer='auto'|'core') or the fix9 reference (prefer='reference').
+    """Return the ``rapo_its`` package (kept as a function so callers can inject a core)."""
+    import rapo_its
 
-    Env var RAPO_BASELINES_CORE=reference forces the reference loader.
-    """
-    prefer = os.environ.get("RAPO_BASELINES_CORE", prefer)
-    if prefer != "reference":
-        if str(HERE) not in sys.path:
-            sys.path.insert(0, str(HERE))
-        try:
-            import rapo_core as rc  # noqa: WPS433
-            rc.IS_FIX9_REFERENCE = getattr(rc, "IS_FIX9_REFERENCE", False)
-            return rc
-        except Exception as exc:  # core missing or mid-development
-            if prefer == "core":
-                raise
-            warnings.warn(f"rapo_core unavailable ({type(exc).__name__}: {exc}); using fix9 reference")
-    return load_reference_core()
+    rapo_its.IS_FIX9_REFERENCE = False
+    return rapo_its
 
 
 def _mask_supports_strategy(core):
@@ -760,7 +722,7 @@ def run_fix9mask(out_dir, seed_base=20260621, strategy="gap_stratified", n_jobs=
     timing.append({"split": "all", "stage": "total", "seconds": time.perf_counter() - t_all, "n_jobs": os.cpu_count()})
     timing = pd.DataFrame(timing)
     timing.to_csv(out / "v8_baselines_timing.csv", index=False)
-    meta = {"core": "reference" if getattr(core, "IS_FIX9_REFERENCE", False) else "rapo_core",
+    meta = {"core": "rapo_its",
             "seed_base": seed_base, "strategy": strategy, "sigma_stat": "std", "gbm_seeds": list(gbm_seeds),
             "gp_noise_lower": GP_NOISE_LOWER, "gp_length_scale_init_days": GP_LENGTH_SCALE_INIT,
             "numpy": np.__version__}
@@ -776,11 +738,11 @@ def _grouped(core, df):
         return core.grouped_imputation_report(df, "tmp")
 
 
-def _main(argv=None):
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("fix9mask", help="full baselines on the fix9 reporting mask + comparison")
-    p.add_argument("--out", default=str(NEW_DIR / "results" / "baselines_fix9mask"))
+    p.add_argument("--out", default=str(REPO_DIR / "results" / "baselines_fix9mask"))
     p.add_argument("--seed-base", type=int, default=20260621)
     p.add_argument("--strategy", default="gap_stratified")
     p.add_argument("--n-jobs", type=int, default=None)
@@ -794,4 +756,4 @@ def _main(argv=None):
 
 
 if __name__ == "__main__":
-    _main()
+    main()

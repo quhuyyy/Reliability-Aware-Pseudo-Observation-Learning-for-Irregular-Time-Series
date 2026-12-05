@@ -1,8 +1,8 @@
-# Core changelog: fix9 -> RAPO-ITS v8 (`new/src/rapo_core.py`)
+# Core changelog: fix9 -> RAPO-ITS v8 (`rapo_its` package)
 
-Base: `new/reference/ver7_fix9_extracted.py` lines 2-4544 (cell marker dropped). Every change carries a
-`# v8-S<n>:` comment (`grep -n "v8-S" src/rapo_core.py`). "Legacy" = value restored by `set_legacy_fix9(cfg)`.
-API details: `01_CORE_API.md`.
+Base: the definitions part of the fix9 notebook `ver7_fix9.ipynb`. Every change carries a
+`# v8-S<n>:` comment (`grep -rn "v8-S" rapo_its`). "Legacy" = value restored by `set_legacy_fix9(cfg)`.
+API details: `core_api.md`.
 
 | item | functions changed / added | what changed | legacy flag (fix9 value) |
 |---|---|---|---|
@@ -23,13 +23,13 @@ API details: `01_CORE_API.md`.
 
 ## Verification
 
-* `cd new/src && python3 -c "import rapo_core"`: OK (no side effects).
-* `new/tests/test_core_smoke.py` (CPU, 40/20/20 stratified objects from the fix9 split, ~2.5 min): 82 checks pass.
+* `python3 -c "import rapo_its"`: OK (no side effects).
+* `tests/test_core_smoke.py` (CPU, 40/20/20 stratified objects from the fix9 split, ~2.5 min): 82 checks pass.
   On the tiny subset the Block-7 filters accepted 0 fakes, so the dataset/loss plumbing checks use the raw
   candidates with r_fake = 0.1 (the full generate -> quality -> usefulness path still ran).
-* `new/tests/test_baselines.py` (baselines agent) re-run against this core: 5/5 pass.
+* `tests/test_baselines.py` re-run against this core: 5/5 pass.
 
-Run output tail (`python3 new/tests/test_core_smoke.py`):
+Run output tail (`python3 tests/test_core_smoke.py`):
 
 ```
 [PASS] S4 pseudo reliability not constant | q05=0.0165 q50=0.0295 q95=0.0459

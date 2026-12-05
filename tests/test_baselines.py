@@ -1,23 +1,19 @@
-"""Tests for new/src/rapo_baselines.py on the real local Mallorn data and the fix9 split.
+"""Tests for rapo_its/baselines.py on the real local Mallorn data and the fix9 split.
 
-Run:  python3 new/tests/test_baselines.py          (plain runner, no pytest needed)
-      python3 -m pytest new/tests/test_baselines.py (if pytest is installed)
-
-Env: RAPO_BASELINES_CORE=reference forces the fix9 reference core (default: rapo_core,
-falling back to the reference when rapo_core does not import).
+Run:  python3 tests/test_baselines.py          (plain runner, no pytest needed)
+      python3 -m pytest tests/test_baselines.py (if pytest is installed)
 """
 import sys
 import time
-import warnings
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-SRC = Path(__file__).resolve().parents[1] / "src"
-sys.path.insert(0, str(SRC))
-import rapo_baselines as rb  # noqa: E402
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+from rapo_its import baselines as rb  # noqa: E402
 
 N_VAL = 30
 N_TRAIN_SIGMA = 300
@@ -27,7 +23,6 @@ GAP_COLS = [c for c in rb.FIX9_RAW_COLUMNS if c.endswith("_norm") and c != "time
 
 @lru_cache(maxsize=1)
 def _setup():
-    warnings.filterwarnings("ignore", message="rapo_core unavailable")
     core = rb.get_core()
     train_log, frame, split_map, _ = rb.load_fix9_data(core=core)
     val_ids = split_map["validation"][:N_VAL]
@@ -163,7 +158,7 @@ if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     t0 = time.perf_counter()
     core = _setup()[0]
-    print(f"core: {'fix9 reference' if getattr(core, 'IS_FIX9_REFERENCE', False) else 'rapo_core'} (setup {time.perf_counter() - t0:.1f}s)")
+    print(f"core: rapo_its (setup {time.perf_counter() - t0:.1f}s)")
     failed = 0
     for test in tests:
         try:

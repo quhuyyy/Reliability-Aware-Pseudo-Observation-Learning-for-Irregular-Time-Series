@@ -1,12 +1,12 @@
 # RAPO-ITS v8 — Design specification (single source of truth)
 
-Status: authoritative. Every code change in `new/src/` must map to an item ID below
+Status: authoritative. Every code change in `rapo_its/` and `scripts/` must map to an item ID below
 (S1…S14, E1…E5). Reviewers check code against this file. If code and spec disagree,
-the spec wins unless a reviewer documents why the spec is wrong (in `docs/03_REVIEW_LOG.md`).
+the spec wins unless a reviewer documents why the spec is wrong (in a review log under `docs/`).
 
-Base: `new/reference/ver7_fix9_extracted.py` (= `main/code/ver7_fix9.ipynb`, the final
-Fix9 run, outputs in `main/code/output_ver7_fix9/`). Lines 1–4544 are CFG + definitions,
-4545–5868 are the top-level script.
+Base: the fix9 notebook `ver7_fix9.ipynb` (the final Fix9 run; not part of this repository).
+Its CFG + definitions part was split into the `rapo_its` package; its top-level script is
+replaced by `scripts/run_experiments.py`.
 
 ## 0. Goals
 
@@ -25,14 +25,14 @@ Non-goals: new model families; hyper-parameter search.
 ## 1. Code layout
 
 ```
-new/src/rapo_core.py      # fix9 definitions (lines 1-4544) + patches S1-S13, no top-level side effects
-new/src/rapo_run.py       # experiment driver (CLI) — E1-E5
-new/src/rapo_aggregate.py # multi-seed aggregation → tables (CSV + LaTeX) + figures + macros
-new/src/build_notebooks.py# assembles the Kaggle notebook(s) from the three files above
-new/notebooks/*.ipynb     # generated; do not hand-edit
+rapo_its/                          # fix9 definitions + patches S1-S13, no top-level side effects
+scripts/run_experiments.py         # experiment driver (CLI) — E1-E4
+scripts/aggregate_results.py       # multi-seed aggregation → tables (CSV + LaTeX) + figures + macros (E5)
+scripts/build_kaggle_notebooks.py  # assembles the Kaggle notebook(s) from the package and scripts
+notebooks/*.ipynb                  # generated; do not hand-edit
 ```
 
-`rapo_core.py` must import cleanly (`python3 -c "import rapo_core"`) without touching
+`rapo_its` must import cleanly (`python3 -c "import rapo_its"`) without touching
 data or GPUs. `cfg` is a module-level `CFG()` instance; the driver mutates its
 attributes before running (`apply_overrides(cfg, dict)`). Keep the fix9 function names so
 reviewers can diff. Every behavioural change is behind a CFG flag whose default is the v8
@@ -161,7 +161,7 @@ budget) → ablation arm I0. If early stopping happens before 180, I0 = final.
 
 ### S11 Logging and provenance
 Every run writes `run_config.json` (full cfg), `status.json` (stage, start/end time, seconds
-per stage, git-free code hash = sha1 of rapo_core.py+rapo_run.py), and appends to
+per stage, git-free code hash = sha1 of the rapo_its package + scripts/run_experiments.py), and appends to
 `timing.csv`. Save `real_history`. All CSVs use the `v8_` prefix inside the run folder.
 
 ### S12 Output-size discipline
@@ -182,7 +182,7 @@ Keep: histories, per-round summaries, final holdout predictions, final checkpoin
 
 Split: always the fix9 split (`train_test_split` with `random_state=0`, stratified) —
 `split_seed = 0` is decoupled from `seed` (model seed). The driver asserts the split equals
-`main/code/output_ver7_fix9/ver7_fix9_official_train_object_split.csv` when that file is available
+`configs/fix9_object_split.csv` when that file is available
 (ship a copy inside the notebook as a compressed constant or recompute deterministically).
 Seeds: model seeds `{0, 1, 2}` (E1, E2), classifier seeds `{0, 1}` per imputer seed (E3).
 
@@ -231,7 +231,7 @@ Using seed-0 I3 imputer and the K3 classifiers (mean probability over available 
 seeds), produce `submission_v8.csv` (sample_submission format) and test fills with raw and
 calibrated σ. Threshold = validation-chosen threshold of the ensemble.
 
-### E5 Aggregation (`rapo_aggregate.py`)
+### E5 Aggregation (`scripts/aggregate_results.py`)
 Inputs: one or more run roots (local folders or `/kaggle/input/*`). Outputs into
 `aggregate/`: tables (CSV + booktabs `.tex`), figures (PDF + PNG), `results_macros.tex`
 (`\newcommand{\vImpIThreeTestRMSE}{0.381}` style, mean ± std over seeds), and
@@ -241,7 +241,7 @@ for E1 paired per-point differences (I3 vs I1+C1, I1+C1 vs I1, I1 vs I0) with bo
 
 ## 4. Scheduling on Kaggle (2×T4, 12 h)
 
-Launcher (`rapo_run.py launch`) starts two worker subprocesses:
+Launcher (`scripts/run_experiments.py launch`) starts two worker subprocesses:
 GPU0 → seeds [0, 2], GPU1 → seed [1] (+ CPU process for baselines B-* and G-GBM).
 Per seed order: E1-pretrain(I0,I1) → E1 C1-only arms → E2 → E3 (K0, K3, K2, K1, K4 priority).
 Each worker gets a deadline = start + `TIME_BUDGET_HOURS` (default 11.0) and skips what does

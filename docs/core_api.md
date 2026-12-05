@@ -1,7 +1,9 @@
-# RAPO-ITS v8 core API (`new/src/rapo_core.py`)
+# RAPO-ITS v8 core API (`rapo_its` package)
 
-`rapo_core.py` = fix9 definitions (reference lines 1-4544) + patches S1-S13. Every
-change is marked `# v8-S<n>:` (`grep -n "v8-S" rapo_core.py`). Importing has no side
+`rapo_its` = fix9 definitions + patches S1-S13, split into modules (`config`, `state`, `utils`,
+`data/`, `models/`, `imputation/`, `classification/`, `augmentation/`, `feedback/`, `pipeline/`).
+The full API below is re-exported by `rapo_its/__init__.py`, so `rapo_its.<name>` works for every
+function. Every change is marked `# v8-S<n>:` (`grep -rn "v8-S" rapo_its`). Importing has no side
 effects: no data reads, no GPU work, no `mkdir`. The module-level `cfg = CFG()` is
 mutated by the driver.
 
@@ -13,7 +15,7 @@ mutated by the driver.
 | `apply_overrides(cfg, dict)` | in-place; unknown keys raise `KeyError`; lists -> tuples for tuple fields; `legacy_fix9: True` is applied first (via `set_legacy_fix9`), other keys still win. Returns cfg. |
 | `set_legacy_fix9(cfg)` | flips every v8 flag back to fix9 (`LEGACY_FIX9_VALUES`). Also sets `niters=180, patience=35`, `use_data_parallel_classifier=True`, `save_debug_csv=True`, `file_prefix="ver7_fix9_"`, the fix9 calibration-scale grid. Setting `cfg.legacy_fix9=True` by hand does NOT flip the other flags; use the helper. |
 | `cfg_to_json_dict(cfg)`, `dump_cfg_json(path, cfg)` | strict-JSON dump (tuples -> lists, `inf` -> `"inf"`, `nan` -> `"nan"`). |
-| `code_hash(paths=None)` | sha1 over `rapo_core.py` + `rapo_run.py` (same folder), git-free. |
+| `code_hash(paths=None)` | sha1 over the `rapo_its` package + `scripts/run_experiments.py`, git-free. |
 | `stable_seed(base, tag)` | `zlib.crc32(f"{base}|{tag}") & 0x7FFFFFFF`. |
 | `out_path(name)` | `cfg.work_dir / (cfg.file_prefix + name)`. All CSVs written by core functions use `cfg.work_dir` and `cfg.file_prefix` (default `"v8_"`). |
 | `resolve_root()` | candidates: `cfg.kaggle_root` (fix9), `cfg.local_root` (default `<Time3>/data/mallorn-astronomical-classification-challenge`, resolved from `__file__`; cwd fallback when inlined in a notebook), then every `/kaggle/input/**/` folder with `train_log.csv` (complete ones with `test_log.csv` + `sample_submission.csv` first). |
