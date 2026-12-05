@@ -58,7 +58,6 @@ scripts/
 ├── aggregate_results.py       # multi-seed tables, figures, LaTeX macros
 └── build_kaggle_notebooks.py  # self-contained Kaggle notebooks (2x T4)
 configs/fix9_object_split.csv  # fixed train / validation / internal-test object split
-tests/                         # core smoke test, baseline tests
 docs/                          # design spec, API reference, changelog fix9 -> v8
 ```
 

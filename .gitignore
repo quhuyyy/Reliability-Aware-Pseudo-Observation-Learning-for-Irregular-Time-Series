@@ -5,7 +5,6 @@
 !/requirements.txt
 !/rapo_its/
 !/scripts/
-!/tests/
 !/docs/
 !/configs/
 
@@ -15,6 +14,5 @@ __pycache__/
 .DS_Store
 .omc/
 .ipynb_checkpoints/
-tests/_smoke_out/
 *.pt
 *.zip
